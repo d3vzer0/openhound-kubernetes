@@ -2,7 +2,7 @@ import dlt
 from dlt.extract.resource import DltResource
 from kubernetes.dynamic import DynamicClient
 
-from .auth import KubernetesCredentials, create_api_client
+from .auth import KubernetesInClusterCredentials, KubernetesKubeconfigCredentials
 from .main import app
 from .resources import cluster, configuration, discovery, rbac, storage, workloads
 from .source_context import SourceContext
@@ -10,19 +10,18 @@ from .source_context import SourceContext
 
 @app.source(name="kubernetes", max_table_nesting=0)
 def source(
-    kube_config: str = "~/.kube/config",
     cluster_name: str = dlt.config.value,
     *,
-    credentials: KubernetesCredentials | None = dlt.secrets.value,
+    credentials: KubernetesKubeconfigCredentials
+    | KubernetesInClusterCredentials = dlt.secrets.value,
 ) -> tuple[DltResource, ...]:
-    """Compose Kubernetes collection resources with explicit or legacy authentication.
+    """Compose Kubernetes collection resources using the resolved credentials.
 
     Args:
-        kube_config: Legacy kubeconfig path, used when credentials are omitted.
         cluster_name: Cluster name for graph identity and labeling.
         credentials: Explicit kubeconfig or in-cluster authentication settings.
     """
-    api_client = create_api_client(credentials, kube_config)
+    api_client = credentials.api_client
     ctx = SourceContext(
         cluster=cluster_name,
         api_client=api_client,
